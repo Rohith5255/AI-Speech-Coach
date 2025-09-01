@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Speech Coach</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); /* Beautiful purple gradient */
+        }
+        .container {
+            max-width: 800px;
+        }
+        .message-box {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            border-radius: 9999px;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .message-box.show {
+            opacity: 1;
+        }
+        .message-box.success {
+            background-color: #e0e7ff; /* Indigo 100 */
+            color: #3730a3; /* Indigo 700 */
+            border: 1px solid #c7d2fe; /* Indigo 200 */
+        }
+        .message-box.error {
+            background-color: #fef2f2; /* Red 100 */
+            color: #dc2626; /* Red 600 */
+            border: 1px solid #fecaca; /* Red 200 */
+        }
+        #video-container {
+            position: relative;
+            width: 100%;
+            padding-top: 56.25%; /* 16:9 Aspect Ratio */
+            background-color: #000;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        #video-player {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- Message Box -->
+    <div id="message-box" class="message-box hidden"></div>
+
+    <div class="container bg-white p-8 rounded-2xl shadow-xl space-y-8 border border-gray-200">
+
+        <!-- Header Section -->
+        <header class="text-center space-y-2">
+            <h1 class="text-4xl font-extrabold text-gray-800 tracking-tight">AI Speech Coach</h1>
+            <p class="text-lg text-gray-500 max-w-xl mx-auto">
+                Practice your presentation, get instant AI-powered feedback, and build your confidence.
+            </p>
+        </header>
+
+        <!-- Mode Toggle Buttons -->
+        <div class="flex justify-center space-x-4">
+            <button id="text-mode-btn" class="px-6 py-2 rounded-full font-semibold transition-colors duration-300 bg-indigo-600 text-white shadow-lg hover:bg-indigo-700">Text Input</button>
+            <button id="practice-mode-btn" class="px-6 py-2 rounded-full font-semibold transition-colors duration-300 bg-gray-200 text-gray-700 hover:bg-gray-300">Practice Mode</button>
+        </div>
+
+        <!-- Text Input Section -->
+        <div id="text-input-section" class="space-y-4">
+            <label for="speech-input" class="block text-sm font-medium text-gray-700">Your Speech Text:</label>
+            <textarea
+                id="speech-input"
+                class="w-full h-64 p-4 border border-gray-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 transition-shadow resize-none shadow-sm"
+                placeholder="Start typing or paste your speech here..."
+            ></textarea>
+        </div>
+
+        <!-- Practice Mode Section -->
+        <div id="practice-mode-section" class="space-y-4 hidden">
+            <div id="video-container">
+                <video id="video-player" autoplay></video>
+                <div id="camera-loading" class="absolute inset-0 flex items-center justify-center text-white bg-black bg-opacity-70 text-lg rounded-xl">
+                    <svg class="animate-spin h-8 w-8 text-white mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <p>Loading camera...</p>
+                </div>
+            </div>
+            <p class="text-sm font-medium text-gray-700">Live Transcript:</p>
+            <textarea id="live-transcript" class="w-full h-48 p-4 border border-gray-300 rounded-xl bg-gray-50 focus:outline-none resize-none" placeholder="Your words will appear here as you speak..." readonly></textarea>
+        </div>
+
+        <!-- Action Button and Loading Indicator -->
+        <div class="flex flex-col items-center space-y-4">
+            <button
+                id="main-action-button"
+                class="w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-full shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+            >
+                Start Recording
+            </button>
+            <div id="loading-indicator" class="flex items-center text-gray-500 space-x-2 hidden">
+                <svg class="animate-spin h-5 w-5 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Analyzing your speech...</span>
+            </div>
+        </div>
+
+        <!-- Feedback Section -->
+        <section id="feedback-section" class="p-6 bg-gray-50 rounded-xl border border-gray-200 shadow-inner hidden">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Your Coach's Feedback</h2>
+            <div id="feedback-content" class="text-gray-700 leading-relaxed space-y-4">
+                <!-- Feedback will be populated here -->
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Global variables for Firebase config
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        const textModeBtn = document.getElementById('text-mode-btn');
+        const practiceModeBtn = document.getElementById('practice-mode-btn');
+        const textInputSection = document.getElementById('text-input-section');
+        const practiceModeSection = document.getElementById('practice-mode-section');
+        const mainActionButton = document.getElementById('main-action-button');
+        const speechInput = document.getElementById('speech-input');
+        const liveTranscript = document.getElementById('live-transcript');
+        const videoPlayer = document.getElementById('video-player');
+        const cameraLoading = document.getElementById('camera-loading');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const feedbackSection = document.getElementById('feedback-section');
+        const feedbackContent = document.getElementById('feedback-content');
+        const messageBox = document.getElementById('message-box');
+
+        let isPracticeMode = false;
+        let isRecording = false;
+        let recognition;
+        let mediaStream;
+
+        // Message box function
+        function showMessage(message, type) {
+            messageBox.textContent = message;
+            messageBox.className = `message-box show ${type}`;
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, 3000);
+        }
+
+        // --- Mode Switching Logic ---
+        textModeBtn.addEventListener('click', () => {
+            if (isRecording) stopRecording();
+            isPracticeMode = false;
+            textModeBtn.classList.replace('bg-gray-200', 'bg-indigo-600');
+            textModeBtn.classList.replace('text-gray-700', 'text-white');
+            practiceModeBtn.classList.replace('bg-indigo-600', 'bg-gray-200');
+            practiceModeBtn.classList.replace('text-white', 'text-gray-700');
+            textInputSection.classList.remove('hidden');
+            practiceModeSection.classList.add('hidden');
+            mainActionButton.textContent = "Get Feedback";
+        });
+
+        practiceModeBtn.addEventListener('click', () => {
+            isPracticeMode = true;
+            practiceModeBtn.classList.replace('bg-gray-200', 'bg-indigo-600');
+            practiceModeBtn.classList.replace('text-gray-700', 'text-white');
+            textModeBtn.classList.replace('bg-indigo-600', 'bg-gray-200');
+            textModeBtn.classList.replace('text-white', 'text-gray-700');
+            textInputSection.classList.add('hidden');
+            practiceModeSection.classList.remove('hidden');
+            mainActionButton.textContent = "Start Recording";
+            liveTranscript.value = "";
+            requestCameraAccess();
+        });
+
+        // --- Recording and Speech-to-Text Logic ---
+        async function requestCameraAccess() {
+            try {
+                cameraLoading.classList.remove('hidden');
+                mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                videoPlayer.srcObject = mediaStream;
+                videoPlayer.onloadedmetadata = () => {
+                    videoPlayer.play();
+                    cameraLoading.classList.add('hidden');
+                };
+            } catch (err) {
+                console.error("Error accessing media devices:", err);
+                cameraLoading.innerHTML = `<p class="text-red-400">Camera access denied or not available. Using microphone only.</p>`;
+                showMessage("Camera/mic access denied. Please enable it in your browser settings.", "error");
+                try {
+                    // Try to get audio only if video fails
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                } catch (audioErr) {
+                    console.error("Error accessing microphone:", audioErr);
+                    cameraLoading.innerHTML = `<p class="text-red-400">Microphone access also denied.</p>`;
+                    return;
+                }
+                cameraLoading.classList.add('hidden');
+            }
+        }
+
+        function startRecording() {
+            isRecording = true;
+            mainActionButton.textContent = "Stop Recording";
+            mainActionButton.classList.replace('from-indigo-600', 'from-red-500');
+            mainActionButton.classList.replace('to-purple-600', 'to-red-600');
+            liveTranscript.value = "";
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (SpeechRecognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = true;
+                recognition.interimResults = true;
+                recognition.lang = 'en-US';
+
+                recognition.onresult = (event) => {
+                    let transcript = '';
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        if (event.results[i].isFinal) {
+                            transcript += event.results[i][0].transcript + ' ';
+                        }
+                    }
+                    if (transcript.length > 0) {
+                        liveTranscript.value += transcript;
+                        liveTranscript.scrollTop = liveTranscript.scrollHeight;
+                    }
+                };
+
+                recognition.onerror = (event) => {
+                    if (event.error === 'no-speech') {
+                        // This error is expected if no sound is detected
+                        showMessage("I'm having trouble hearing you. Please ensure your microphone is on and speak clearly.", "error");
+                    }
+                };
+                
+                recognition.onend = () => {
+                    if (isRecording) {
+                        recognition.start(); // Restart recognition to keep it continuous
+                    }
+                };
+
+                recognition.start();
+                showMessage("Recording started. Go ahead and practice!", "success");
+            } else {
+                showMessage("Speech recognition is not supported in this browser.", "error");
+                isRecording = false;
+                mainActionButton.textContent = "Get Feedback";
+            }
+        }
+
+        function stopRecording() {
+            isRecording = false;
+            mainActionButton.textContent = "Start Recording";
+            mainActionButton.classList.replace('from-red-500', 'from-indigo-600');
+            mainActionButton.classList.replace('to-red-600', 'to-purple-600');
+            if (recognition) {
+                recognition.stop();
+            }
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                videoPlayer.srcObject = null;
+            }
+            showMessage("Recording stopped. Click 'Get Feedback' to see what your coach thinks.", "success");
+        }
+
+        // --- Main Action Button Logic ---
+        mainActionButton.addEventListener('click', async () => {
+            if (isPracticeMode) {
+                if (!isRecording) {
+                    startRecording();
+                } else {
+                    stopRecording();
+                    const speechText = liveTranscript.value.trim();
+                    if (!speechText) {
+                        showMessage("I couldn't detect any speech. Please try again.", "error");
+                        return;
+                    }
+
+                    // Show loading state
+                    mainActionButton.disabled = true;
+                    loadingIndicator.classList.remove('hidden');
+                    feedbackSection.classList.add('hidden');
+                    feedbackContent.innerHTML = '';
+
+                    try {
+                        const systemPrompt = "You are a friendly and encouraging virtual speech coach for a student. Your goal is to provide constructive and supportive feedback on a speech. Analyze the provided text for its structure, clarity, tone, and overall message. Offer specific, actionable suggestions to improve the delivery, flow, and impact of the speech. End your feedback with an encouraging closing statement.";
+                        const userQuery = `Please provide feedback on the following speech: "${speechText}"`;
+                        const apiKey = "AIzaSyCGEePRcFRbEzfXX35_jbVrSA0XuZUokSQ";
+                        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                        
+                        const payload = {
+                            contents: [{ parts: [{ text: userQuery }] }],
+                            tools: [{ "google_search": {} }],
+                            systemInstruction: {
+                                parts: [{ text: systemPrompt }]
+                            },
+                        };
+
+                        let response;
+                        let retries = 0;
+                        const maxRetries = 3;
+                        while (retries < maxRetries) {
+                            try {
+                                response = await fetch(apiUrl, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(payload)
+                                });
+                                if (response.status === 429) {
+                                    retries++;
+                                    await new Promise(res => setTimeout(res, Math.pow(2, retries) * 1000));
+                                    continue;
+                                }
+                                if (!response.ok) {
+                                    throw new Error(`API error: ${response.status} ${response.statusText}`);
+                                }
+                                break;
+                            } catch (err) {
+                                if (retries < maxRetries - 1) {
+                                    retries++;
+                                    await new Promise(res => setTimeout(res, Math.pow(2, retries) * 1000));
+                                } else {
+                                    throw err;
+                                }
+                            }
+                        }
+
+                        if (!response || !response.ok) {
+                            throw new Error("Failed to get a response from the API after multiple retries.");
+                        }
+
+                        const result = await response.json();
+                        const candidate = result.candidates?.[0];
+                        const text = candidate?.content?.parts?.[0]?.text;
+                        let sources = [];
+
+                        if (candidate && candidate.groundingMetadata && candidate.groundingMetadata.groundingAttributions) {
+                            sources = candidate.groundingMetadata.groundingAttributions
+                                .map(attribution => ({
+                                    uri: attribution.web?.uri,
+                                    title: attribution.web?.title,
+                                }))
+                                .filter(source => source.uri && source.title);
+                        }
+                        
+                        if (text) {
+                            // Convert markdown-style formatting to HTML
+                            let formattedText = text
+                                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold text
+                                .replace(/\*(.*?)\*/g, '<em>$1</em>') // Italic text
+                                .replace(/\n/g, '<br>'); // Line breaks
+                            feedbackContent.innerHTML = formattedText;
+                            if (sources.length > 0) {
+                                let sourcesHtml = '<div class="mt-4 text-xs text-gray-400">Sources: ';
+                                sources.forEach((source, index) => {
+                                    sourcesHtml += `<a href="${source.uri}" target="_blank" class="text-blue-500 hover:underline">${source.title}</a>${index < sources.length - 1 ? ', ' : ''}`;
+                                });
+                                sourcesHtml += '</div>';
+                                feedbackContent.innerHTML += sourcesHtml;
+                            }
+                            feedbackSection.classList.remove('hidden');
+                            showMessage("Feedback received!", "success");
+                        } else {
+                            feedbackContent.innerHTML = "<p>I couldn't generate feedback for that speech. Please try a different text.</p>";
+                            feedbackSection.classList.remove('hidden');
+                            showMessage("Could not generate feedback.", "error");
+                        }
+                    } catch (error) {
+                        console.error("Error fetching feedback:", error);
+                        feedbackContent.innerHTML = `<p>An error occurred: ${error.message}. Please try again later.</p>`;
+                        feedbackSection.classList.remove('hidden');
+                        showMessage("An error occurred.", "error");
+                    } finally {
+                        // Hide loading state
+                        mainActionButton.disabled = false;
+                        loadingIndicator.classList.add('hidden');
+                    }
+                }
+                return;
+            }
+            
+            // Text Mode
+            const speechText = speechInput.value.trim();
+            if (!speechText) {
+                showMessage("Please enter your speech text to get feedback.", "error");
+                return;
+            }
+
+            // Show loading state
+            mainActionButton.disabled = true;
+            loadingIndicator.classList.remove('hidden');
+            feedbackSection.classList.add('hidden');
+            feedbackContent.innerHTML = '';
+
+            try {
+                const systemPrompt = "You are a friendly and encouraging virtual speech coach for a student. Your goal is to provide constructive and supportive feedback on a speech. Analyze the provided text for its structure, clarity, tone, and overall message. Offer specific, actionable suggestions to improve the delivery, flow, and impact of the speech. End your feedback with an encouraging closing statement.";
+                const userQuery = `Please provide feedback on the following speech: "${speechText}"`;
+                const apiKey = "AIzaSyCGEePRcFRbEzfXX35_jbVrSA0XuZUokSQ";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    },
+                };
+
+                let response;
+                let retries = 0;
+                const maxRetries = 3;
+                while (retries < maxRetries) {
+                    try {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (response.status === 429) {
+                            retries++;
+                            await new Promise(res => setTimeout(res, Math.pow(2, retries) * 1000));
+                            continue;
+                        }
+                        if (!response.ok) {
+                            throw new Error(`API error: ${response.status} ${response.statusText}`);
+                        }
+                        break;
+                    } catch (err) {
+                        if (retries < maxRetries - 1) {
+                            retries++;
+                            await new Promise(res => setTimeout(res, Math.pow(2, retries) * 1000));
+                        } else {
+                            throw err;
+                        }
+                    }
+                }
+
+                if (!response || !response.ok) {
+                    throw new Error("Failed to get a response from the API after multiple retries.");
+                }
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                const text = candidate?.content?.parts?.[0]?.text;
+                let sources = [];
+
+                if (candidate && candidate.groundingMetadata && candidate.groundingMetadata.groundingAttributions) {
+                    sources = candidate.groundingMetadata.groundingAttributions
+                        .map(attribution => ({
+                            uri: attribution.web?.uri,
+                            title: attribution.web?.title,
+                        }))
+                        .filter(source => source.uri && source.title);
+                }
+                
+                if (text) {
+                    // Convert markdown-style formatting to HTML
+                    let formattedText = text
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold text
+                        .replace(/\*(.*?)\*/g, '<em>$1</em>') // Italic text
+                        .replace(/\n/g, '<br>'); // Line breaks
+                    feedbackContent.innerHTML = formattedText;
+                    if (sources.length > 0) {
+                        let sourcesHtml = '<div class="mt-4 text-xs text-gray-400">Sources: ';
+                        sources.forEach((source, index) => {
+                            sourcesHtml += `<a href="${source.uri}" target="_blank" class="text-blue-500 hover:underline">${source.title}</a>${index < sources.length - 1 ? ', ' : ''}`;
+                        });
+                        sourcesHtml += '</div>';
+                        feedbackContent.innerHTML += sourcesHtml;
+                    }
+                    feedbackSection.classList.remove('hidden');
+                    showMessage("Feedback received!", "success");
+                } else {
+                    feedbackContent.innerHTML = "<p>I couldn't generate feedback for that speech. Please try a different text.</p>";
+                    feedbackSection.classList.remove('hidden');
+                    showMessage("Could not generate feedback.", "error");
+                }
+            } catch (error) {
+                console.error("Error fetching feedback:", error);
+                feedbackContent.innerHTML = `<p>An error occurred: ${error.message}. Please try again later.</p>`;
+                feedbackSection.classList.remove('hidden');
+                showMessage("An error occurred.", "error");
+            } finally {
+                // Hide loading state
+                mainActionButton.disabled = false;
+                loadingIndicator.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
